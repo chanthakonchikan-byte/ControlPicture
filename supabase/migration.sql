@@ -43,3 +43,9 @@ grant execute on function public.event_photo_count(text) to anon, authenticated;
 
 insert into public.events (slug, name) values ('main', 'ภาพบรรยากาศงาน')
 on conflict (slug) do nothing;
+
+-- ===== v2: อัลบั้มกลาง + ลบภาพของตัวเอง (รันแล้วบนโปรเจกต์ klxfvqmxuswburiuzmxs) =====
+-- photos.owner_hash = sha256 ของ token ที่สุ่มเก็บในเบราว์เซอร์ผู้ถ่าย
+-- list_photos  : ทุกคนอ่านอัลบั้มได้ (ไม่คืน hash คืนเฉพาะ mine = true/false)
+-- delete_photo : ลบได้เฉพาะเจ้าของ token (Apps Script จะย้ายไฟล์ใน Drive ไปถังขยะต่อ)
+-- log_photo    : ถูกแทนที่ด้วยเวอร์ชันที่รับ p_token (ดู migration album_and_delete)

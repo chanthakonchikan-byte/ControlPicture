@@ -18,10 +18,10 @@
       <span class="rec" aria-hidden="true"></span>
       <h1 id="eventName">ภาพบรรยากาศงาน</h1>
     </div>
-    <div class="pool" title="จำนวนภาพที่ทุกคนส่งเข้าไดรฟ์กลางของงานนี้">
+    <button type="button" class="pool" id="albumBtn" title="ดูภาพทั้งหมดที่ทุกคนส่งเข้าไดรฟ์กลางของงานนี้">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-      <span><b id="count">–</b> ภาพในไดรฟ์กลาง</span>
-    </div>
+      <span><b id="count">–</b> ภาพ · ดูอัลบั้ม</span>
+    </button>
   </header>
 
   <main class="stage">
@@ -56,7 +56,7 @@
   <nav class="controls" aria-label="ปุ่มกล้อง">
     <label class="side" for="gal" id="galLabel">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 9"/></svg>
-      <span>อัลบั้ม</span>
+      <span>เลือกรูป</span>
     </label>
     <button type="button" class="shutter" id="shutter" aria-label="ถ่ายภาพ"></button>
     <button type="button" class="side" id="flip" aria-label="สลับกล้องหน้าหลัง">
@@ -68,6 +68,40 @@
   <input id="gal" type="file" accept="image/*" multiple hidden>
   <input id="nativeCam" type="file" accept="image/*" capture="environment" hidden>
 </div>
+
+<section class="album" id="album" hidden aria-label="อัลบั้มกลางของงาน">
+  <div class="album-in">
+    <header class="album-top">
+      <h2>อัลบั้มกลาง</h2>
+      <button type="button" class="back" id="albumClose">ปิด</button>
+    </header>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tabAll" aria-selected="true">ทั้งหมด</button>
+      <button type="button" role="tab" id="tabMine" aria-selected="false">ของฉัน</button>
+    </div>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="albumEmpty" hidden></p>
+    <p class="err album-err" id="albumErr" hidden>โหลดอัลบั้มไม่สำเร็จ ตรวจสัญญาณแล้วลองใหม่</p>
+    <button type="button" class="more" id="albumMore" hidden>โหลดเพิ่ม</button>
+  </div>
+</section>
+
+<dialog id="viewer" aria-label="ดูภาพ">
+  <img id="viewImg" alt="">
+  <div class="view-foot">
+    <p id="viewCap"></p>
+    <p class="err" id="viewErr" hidden></p>
+    <div class="view-actions" id="viewActions">
+      <button type="button" id="viewClose">ปิด</button>
+      <button type="button" class="danger-outline" id="delBtn" hidden>ลบรูปนี้</button>
+    </div>
+    <div class="view-actions" id="delConfirm" hidden>
+      <button type="button" id="delNo">ยกเลิก</button>
+      <button type="button" class="danger" id="delYes">ยืนยันลบ</button>
+    </div>
+    <p class="confirm-note" id="delNote" hidden>ภาพจะหายจากอัลบั้มทันที ผู้จัดงานกู้คืนได้จากถังขยะของไดรฟ์ภายใน 30 วัน</p>
+  </div>
+</dialog>
 
 <dialog id="sheet">
   <form method="dialog" id="sheetForm">

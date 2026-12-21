@@ -18,7 +18,13 @@
     tray: $('#tray'), send: $('#send'), sendline: $('#sendline'),
     count: $('#count'), eventName: $('#eventName'), who: $('#who'),
     sheet: $('#sheet'), nameInput: $('#nameInput'), passInput: $('#passInput'),
-    passRow: $('#passRow'), passErr: $('#passErr')
+    passRow: $('#passRow'), passErr: $('#passErr'),
+    albumBtn: $('#albumBtn'), album: $('#album'), albumClose: $('#albumClose'),
+    tabAll: $('#tabAll'), tabMine: $('#tabMine'), grid: $('#grid'),
+    albumEmpty: $('#albumEmpty'), albumMore: $('#albumMore'), albumErr: $('#albumErr'),
+    viewer: $('#viewer'), viewImg: $('#viewImg'), viewCap: $('#viewCap'), viewErr: $('#viewErr'),
+    viewActions: $('#viewActions'), viewClose: $('#viewClose'), delBtn: $('#delBtn'),
+    delConfirm: $('#delConfirm'), delNo: $('#delNo'), delYes: $('#delYes'), delNote: $('#delNote')
   };
 
   let facing = 'environment', stream = null, needPass = false, closed = false;
@@ -70,13 +76,14 @@
         body: JSON.stringify({
           action: 'upload', slug,
           uploader: store.get('who'), passcode: store.get('pass'),
-          data: it.b64
+          data: it.b64, owner: ownerToken()
         })
       });
     } catch (e) { throw coded('ส่งไม่ได้ ตรวจสัญญาณอินเทอร์เน็ต', 'NETWORK'); }
     let j;
     try { j = await r.json(); } catch (e) { throw coded('เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง', 'BAD_RESPONSE'); }
     if (!j.ok) throw coded(j.error || 'อัปโหลดไม่สำเร็จ', j.code);
+    return j;
   }
   function coded(msg, code) { const e = new Error(msg); e.code = code; return e; }
 
@@ -106,7 +113,7 @@
     } catch (e) {}
   }
   async function loadCount() {
-    if (!sbReady()) { el.count.parentElement.textContent = 'ไดรฟ์กลางของงาน'; return; }
+    if (!sbReady()) { el.albumBtn.hidden = true; return; }
     try {
       count = await sb('rpc/event_photo_count', { method: 'POST', body: JSON.stringify({ p_slug: slug }) });
       paintCount();
@@ -168,7 +175,7 @@
   $('#retryCam').onclick = startCamera;
   el.flip.onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; startCamera(); };
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopCamera(); else if (!el.sheet.open) startCamera();
+    if (document.hidden) stopCamera(); else if (!el.sheet.open && el.album.hidden) startCamera();
   });
 
   /* ---------- ถ่าย / เลือกภาพ ---------- */
@@ -286,6 +293,151 @@
     active--;
     pump();
   }
+
+  /* ---------- อัลบั้มกลาง ---------- */
+  function ownerToken() {
+    let t = store.get('owner');
+    if (!t) {
+      t = (window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now())
+        .replace(/-/g, '');
+      store.set('owner', t);
+    }
+    return t;
+  }
+  const thumbUrl = (id, w) => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + w;
+  const PAGE = 48;
+  const album = { tab: 'all', rows: [], done: false, loading: false, gen: 0, current: null };
+
+  function openAlbum() {
+    if (!sbReady()) return;
+    el.album.hidden = false;
+    document.body.style.overflow = 'hidden';
+    stopCamera();
+    setTab(album.tab);
+  }
+  function closeAlbum() {
+    el.album.hidden = true;
+    document.body.style.overflow = '';
+    startCamera();
+    loadCount();
+  }
+  function setTab(t) {
+    album.tab = t;
+    album.gen++;
+    album.rows = [];
+    album.done = false;
+    album.loading = false;
+    el.grid.textContent = '';
+    el.albumErr.hidden = true;
+    el.tabAll.setAttribute('aria-selected', String(t === 'all'));
+    el.tabMine.setAttribute('aria-selected', String(t === 'mine'));
+    loadMore();
+  }
+  async function loadMore() {
+    if (album.loading || album.done) return;
+    const gen = album.gen;
+    album.loading = true;
+    el.albumErr.hidden = true;
+    paintAlbumFooter();
+    try {
+      const last = album.rows[album.rows.length - 1];
+      const rows = await sb('rpc/list_photos', {
+        method: 'POST',
+        body: JSON.stringify({
+          p_slug: slug, p_limit: PAGE, p_before: last ? last.created_at : null,
+          p_token: ownerToken(), p_mine: album.tab === 'mine'
+        })
+      });
+      if (gen !== album.gen) return;
+      rows.forEach(r => { album.rows.push(r); el.grid.appendChild(cell(r)); });
+      album.done = rows.length < PAGE;
+    } catch (e) {
+      if (gen !== album.gen) return;
+      el.albumErr.hidden = false;
+    }
+    album.loading = false;
+    paintAlbumFooter();
+  }
+  function paintAlbumFooter() {
+    const n = album.rows.length;
+    const failed = !el.albumErr.hidden;
+    el.albumEmpty.hidden = !(n === 0 && !album.loading && !failed && album.done);
+    el.albumEmpty.textContent = album.tab === 'mine'
+      ? 'ยังไม่มีภาพที่ส่งจากเครื่องนี้ ถ่ายภาพแรกได้เลย (ของฉัน คือภาพที่ส่งจากเบราว์เซอร์นี้)'
+      : 'ยังไม่มีภาพในอัลบั้ม ถ่ายภาพแรกของงานได้เลย';
+    el.albumMore.hidden = !(album.loading || failed || !album.done);
+    el.albumMore.disabled = album.loading;
+    el.albumMore.textContent = album.loading ? 'กำลังโหลด…' : (failed ? 'ลองใหม่' : 'โหลดเพิ่ม');
+  }
+  function cell(r) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cell';
+    b.dataset.mine = String(!!r.mine);
+    b.setAttribute('aria-label', 'ดูภาพของ ' + (r.uploader || 'ไม่ระบุชื่อ'));
+    const img = document.createElement('img');
+    img.loading = 'lazy';
+    img.alt = '';
+    img.src = thumbUrl(r.drive_file_id, 400);
+    img.onerror = () => { img.remove(); b.classList.add('broken'); };
+    b.appendChild(img);
+    b.onclick = () => openViewer(r, b);
+    return b;
+  }
+  function openViewer(r, node) {
+    album.current = { r, node };
+    el.viewImg.src = thumbUrl(r.drive_file_id, 1600);
+    const when = new Date(r.created_at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+    el.viewCap.textContent = 'ถ่ายโดย ' + (r.uploader || 'ไม่ระบุชื่อ') + ' · ' + when + (r.mine ? ' · ภาพของคุณ' : '');
+    el.viewErr.hidden = true;
+    el.viewActions.hidden = false;
+    el.delConfirm.hidden = true;
+    el.delNote.hidden = true;
+    el.delBtn.hidden = !r.mine;
+    el.viewer.showModal();
+  }
+  async function doDelete() {
+    const cur = album.current;
+    if (!cur) return;
+    el.delYes.disabled = true;
+    el.viewErr.hidden = true;
+    try {
+      if (!gasReady()) throw new Error('ผู้ดูแลยังไม่ได้ตั้งค่าลิงก์ไดรฟ์');
+      let r;
+      try {
+        r = await fetch(C.GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'delete', fileId: cur.r.drive_file_id, owner: ownerToken() })
+        });
+      } catch (e) { throw new Error('ส่งคำสั่งไม่ได้ ตรวจสัญญาณอินเทอร์เน็ตแล้วลองใหม่'); }
+      let j;
+      try { j = await r.json(); } catch (e) { throw new Error('เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง'); }
+      if (!j.ok) throw new Error(j.error || 'ลบไม่สำเร็จ');
+      cur.node.remove();
+      album.rows = album.rows.filter(x => x !== cur.r);
+      if (count !== null) { count = Math.max(0, count - 1); paintCount(); }
+      el.viewer.close();
+      paintAlbumFooter();
+    } catch (e) {
+      el.viewErr.textContent = e.message || 'ลบไม่สำเร็จ ลองใหม่อีกครั้ง';
+      el.viewErr.hidden = false;
+      el.delConfirm.hidden = true;
+      el.delNote.hidden = true;
+      el.viewActions.hidden = false;
+    }
+    el.delYes.disabled = false;
+  }
+  el.albumBtn.onclick = openAlbum;
+  el.albumClose.onclick = closeAlbum;
+  el.tabAll.onclick = () => setTab('all');
+  el.tabMine.onclick = () => setTab('mine');
+  el.albumMore.onclick = loadMore;
+  el.viewClose.onclick = () => el.viewer.close();
+  el.viewer.addEventListener('close', () => { el.viewImg.removeAttribute('src'); });
+  el.delBtn.onclick = () => { el.viewActions.hidden = true; el.delConfirm.hidden = false; el.delNote.hidden = false; };
+  el.delNo.onclick = () => { el.delConfirm.hidden = true; el.delNote.hidden = true; el.viewActions.hidden = false; };
+  el.delYes.onclick = doDelete;
 
   /* ---------- เริ่มทำงาน ---------- */
   loadEvent();
