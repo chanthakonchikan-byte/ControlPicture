@@ -142,3 +142,5 @@ dialog input:focus{border-color:var(--accent);outline:none}
 .view-actions .danger{background:var(--err);border-color:var(--err);color:#1A0000;font-weight:600}
 .view-actions button:disabled{opacity:.5}
 .confirm-note{font-size:.8rem;color:var(--mute);line-height:1.6}
+
+.shot[data-s=ok]{cursor:pointer}

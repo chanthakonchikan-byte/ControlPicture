@@ -189,7 +189,15 @@
     const ts = Math.min(1, 160 / Math.max(w, h));
     t.width = Math.round(w * ts); t.height = Math.round(h * ts);
     t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
-    return { b64: c.toDataURL('image/jpeg', QUALITY).split(',')[1], thumb: t.toDataURL('image/jpeg', 0.7) };
+    const v = document.createElement('canvas');
+    const vs = Math.min(1, 900 / Math.max(w, h));
+    v.width = Math.round(w * vs); v.height = Math.round(h * vs);
+    v.getContext('2d').drawImage(c, 0, 0, v.width, v.height);
+    return {
+      b64: c.toDataURL('image/jpeg', QUALITY).split(',')[1],
+      thumb: t.toDataURL('image/jpeg', 0.7),
+      preview: v.toDataURL('image/jpeg', 0.75)
+    };
   }
   function fileToImage(file) {
     return new Promise((res, rej) => {
@@ -229,13 +237,19 @@
 
   /* ---------- คิวอัปโหลด ---------- */
   function addShot(enc, failMsg) {
-    const it = { b64: enc && enc.b64, thumb: enc && enc.thumb, state: failMsg ? 'err' : 'wait', msg: failMsg || '', tries: 0 };
+    const it = { b64: enc && enc.b64, thumb: enc && enc.thumb, preview: enc && enc.preview, state: failMsg ? 'err' : 'wait', msg: failMsg || '', tries: 0 };
     it.node = document.createElement('button');
     it.node.type = 'button';
     it.node.className = 'shot';
     it.node.innerHTML = '<img alt=""><span class="tag"></span>';
     if (it.thumb) it.node.querySelector('img').src = it.thumb;
-    it.node.onclick = () => { if (it.state === 'err' && it.b64) { it.state = 'wait'; it.tries = 0; pump(); } };
+    it.node.onclick = () => {
+      if (it.state === 'err' && it.b64) { it.state = 'wait'; it.tries = 0; pump(); }
+      else if (it.state === 'ok' && it.fileId) {
+        openViewer({ drive_file_id: it.fileId, uploader: store.get('who'), created_at: new Date().toISOString(), mine: true },
+          it.node, it.preview, it);
+      }
+    };
     el.tray.prepend(it.node);
     items.push(it);
     pump();
@@ -272,7 +286,8 @@
     active++;
     it.state = 'up'; paint(it);
     try {
-      await uploadToDrive(it);
+      const res = await uploadToDrive(it);
+      it.fileId = res.fileId;
       it.state = 'ok';
       it.b64 = null;
       if (count !== null) { count++; paintCount(); }
@@ -384,9 +399,9 @@
     b.onclick = () => openViewer(r, b);
     return b;
   }
-  function openViewer(r, node) {
-    album.current = { r, node };
-    el.viewImg.src = thumbUrl(r.drive_file_id, 1600);
+  function openViewer(r, node, preview, item) {
+    album.current = { r, node, item };
+    el.viewImg.src = preview || thumbUrl(r.drive_file_id, 1600);
     const when = new Date(r.created_at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
     el.viewCap.textContent = 'ถ่ายโดย ' + (r.uploader || 'ไม่ระบุชื่อ') + ' · ' + when + (r.mine ? ' · ภาพของคุณ' : '');
     el.viewErr.hidden = true;
@@ -416,6 +431,7 @@
       if (!j.ok) throw new Error(j.error || 'ลบไม่สำเร็จ');
       cur.node.remove();
       album.rows = album.rows.filter(x => x !== cur.r);
+      if (cur.item) { const i = items.indexOf(cur.item); if (i >= 0) items.splice(i, 1); paintSummary(); }
       if (count !== null) { count = Math.max(0, count - 1); paintCount(); }
       el.viewer.close();
       paintAlbumFooter();
